@@ -33742,6 +33742,20 @@ var HNHShare = (function () {
   function spFixedAt(k) { return same(step(spHist[k], spD.ops, spD.thr, SP.media), spHist[k]); }
   function spHolders() { var a = 0; for (var i = 0; i < N; i++) if (spD.ops[i] === 0) a++; return { a: a, b: N - a }; }
 
+  /* ================= MEDICIÓN ANÓNIMA (sin cookies, sin IP, sin nombre ni correo) ================= */
+  var HNHM = (function () {
+    var EP = 'https://libro-hnh-metricas.viniciuscovas.workers.dev', sid = null, ref = '', seen = {}, cache = null, loading = false;
+    try { sid = localStorage.getItem('hnh_sid'); } catch (e) { }
+    if (!sid) { sid = ''; var al = '0123456789abcdefghijklmnopqrstuvwxyz'; for (var q = 0; q < 18; q++) sid += al.charAt(Math.floor(Math.random() * 36)); try { localStorage.setItem('hnh_sid', sid); } catch (e) { } }
+    try { var mm = /[?&]ref=([A-Za-z0-9_-]{1,40})/.exec(location.search); if (mm) { ref = mm[1]; try { sessionStorage.setItem('hnh_ref', ref); } catch (e) { } } else { try { ref = sessionStorage.getItem('hnh_ref') || ''; } catch (e) { } } } catch (e) { }
+    var on = (location.protocol !== 'file:' && !navigator.webdriver) || !!window.__HNH_FORCE;
+    function send(o) { if (!on) return false; o.sid = sid; o.ref = ref; var b = JSON.stringify(o); try { if (navigator.sendBeacon && navigator.sendBeacon(EP + '/hit', new Blob([b], { type: 'text/plain' }))) return true; } catch (e) { } try { fetch(EP + '/hit', { method: 'POST', body: b, keepalive: true, mode: 'no-cors' }); } catch (e) { } return true; }
+    function track(t, n) { var k = t + ':' + (n || 0); if (seen[k]) return; seen[k] = 1; send({ t: t, n: n || 0 }); }
+    function stats() { if (cache || loading || !on) return cache; loading = true; try { fetch(EP + '/stats').then(function (r) { return r.json(); }).then(function (j) { cache = j; loading = false; markR(); }).catch(function () { loading = false; }); } catch (e) { loading = false; } return cache; }
+    return { track: track, send: send, stats: stats, on: on };
+  })();
+  HNHM.track('open', 0);
+
   /* ================= HOJAS: texturas dibujadas ================= */
   var TW_ = 1024, TH_ = 1380, PW = 6, PH = PW * TH_ / TW_;
   var cvL = mkCanvas(TW_, TH_), cvR = mkCanvas(TW_, TH_), cvF = mkCanvas(TW_, TH_), cvB = mkCanvas(TW_, TH_), coverC = mkCanvas(1024, 1394);
@@ -33947,10 +33961,16 @@ var BOOK_SITE = 'https://humannonhumanlab.com/es/libro';
   }
   function rightClosing(x, T) {
     var M = 100, B = window.__BRAND || {}; x.fillStyle = T.va; x.font = '500 24px ' + MONO; x.fillText('CRÉDITOS', M, 78);
-    var y = logosBlock(x, M, 260, B, 1.5); y += 30; x.fillStyle = T.ink; x.font = '500 30px ' + MONO; x.fillText('Human and Nonhuman', M, y); y += 44; x.fillText('Communication Lab', M, y);
-    y += 50; x.fillStyle = T.soft; x.font = '400 30px ' + SERIF; y = wrap(x, 'Un libro para mirar, tocar y ver: cada teoría tiene su modelo vivo y su micro película en papel.', M, y, 760, 42);
+    var y = logosBlock(x, M, 260, B, 1.5); y += 20;
+    y += 30; x.fillStyle = T.soft; x.font = '400 30px ' + SERIF; y = wrap(x, 'Un libro para mirar, tocar y ver: cada teoría tiene su modelo vivo y su micro película en papel.', M, y, 760, 42);
     y += 54; x.fillStyle = T.va; x.font = '500 22px ' + MONO; x.fillText('AUTORÍA', M, y); y += 40; x.fillStyle = T.ink; x.font = '500 30px ' + SERIF; x.fillText('Vinicius Covas', M, y); y += 36; x.fillStyle = T.soft; x.font = '400 24px ' + MONO; x.fillText('ORCID 0000-0001-9948-2940', M, y);
     y += 62; x.fillStyle = T.va; x.font = '500 22px ' + MONO; x.fillText('CÓMO CITAR', M, y); y += 14; x.fillStyle = T.soft; x.font = '400 25px ' + SERIF; y = wrap(x, 'Covas, V. (2026). Teorías de la comunicación: libro interactivo en 3D [Software]. Human and Nonhuman Communication Lab y CICA, Universidad Anáhuac México. ' + BOOK_SITE, M, y + 30, 800, 33);
+    var ST = HNHM.stats();
+    if (ST && ST.universities && ST.universities.length && y < 1090) {
+      y += 44; x.fillStyle = T.va; x.font = '500 22px ' + MONO; x.fillText('UNIVERSIDADES QUE LO LEEN', M, y); y += 14;
+      ST.universities.slice(0, Math.min(5, Math.floor((1240 - y) / 40))).forEach(function (u) { y += 40; x.fillStyle = T.ink; var fz = 26; do { x.font = '500 ' + fz + 'px ' + SERIF; fz--; } while (x.measureText(u.uni).width > 520 && fz > 16); x.fillText(u.uni, M, y); x.fillStyle = T.soft; x.font = '400 22px ' + MONO; x.textAlign = 'right'; x.fillText(u.people + ' personas, ' + u.theories + ' teorías', M + 800, y); x.textAlign = 'left'; });
+    }
+    x.fillStyle = T.soft; x.font = '400 20px ' + SERIF; wrap(x, 'Estadística anónima, sin cookies: cuenta visitas, país y teorías abiertas. No guarda tu IP, nombre ni correo.', M, 1262, 800, 26);
     navPills(x, NSP - 1, 'R');
   }
   function rightColophon(x, T) {
@@ -37420,7 +37440,7 @@ VOICE[9]=[{d:10.18,s:"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjY
       return fUI;
     }
     function filmOpen(i) {
-      if (F.on || state !== 'open' || flip || !FILMS[i]) return; var ui = filmUI(), inst = filmInst(i); F.inst = inst; F.idx = i; F.on = true; F.mode = 'in'; F.t = 0; F.playing = true; F.enter = 0; F.ch = -1; vozReset(); V.was = false; V.hold = false; SFX.resetScan(); SFX.rise();
+      if (F.on || state !== 'open' || flip || !FILMS[i]) return; HNHM.track('film', i); var ui = filmUI(), inst = filmInst(i); F.inst = inst; F.idx = i; F.on = true; F.mode = 'in'; F.t = 0; F.playing = true; F.enter = 0; F.ch = -1; vozReset(); V.was = false; V.hold = false; SFX.resetScan(); SFX.rise();
       inst.root.visible = true; filmRoot.visible = true; showTip(null); ui.title.textContent = inst.def.title; ui.end.hidden = true; ui.cap.style.opacity = 1; vozUI(); $('#fEndT').textContent = 'Micro película 3D: ' + inst.def.title; $('#fEndP').textContent = BRAND.logoFac ? 'Proyecto del ' + BRAND.who + '. ' + BRAND.url : BRAND.lab + '. ' + BRAND.fac + ', ' + BRAND.uni + '. Proyecto del ' + BRAND.who + '. ' + BRAND.url; ui.el.hidden = false; ui.cta.hidden = true;
       ui.ticks.forEach(function (t) { t.remove(); }); ui.ticks = []; inst.S.forEach(function (s, k) { if (!k) return; var tk2 = document.createElement('div'); tk2.className = 'f-tick'; tk2.style.left = (s / inst.total * 100) + '%'; ui.track.appendChild(tk2); ui.ticks.push(tk2); });
       $('#hint').style.opacity = 0; filmSync();
@@ -41889,7 +41909,7 @@ VOICE[9]=[{d:10.18,s:"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjY
       return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark;padding:0}body{margin:0;background:#0b0610}</style></head><body>' + h + '</body></html>';
     }
     function openGame(n) {
-      if (gameOpen || !GAMES[n]) return;
+      if (gameOpen || !GAMES[n]) return; HNHM.track('game', n);
       gameOpen = true; visible = false; vozCancel(); showTip(null);
       var ov = document.createElement('div'); ov.id = 'gameOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Juego 3D: ' + GAMES[n].name);
       ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0b0610';
@@ -41983,6 +42003,42 @@ VOICE[9]=[{d:10.18,s:"data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjY
     Promise.all(["600 40px Newsreader", "400 40px Newsreader", "italic 400 40px Newsreader", "500 24px 'IBM Plex Mono'", "500 38px Caveat", "700 40px Inter", "400 30px Inter"].map(function (f) { return document.fonts.load(f); }))
       .then(function () { dirtyL = dirtyR = true; if (S) S.recolor(); }, function () {});
   }
+  (function () {
+    var KEY = 'hnh_aff', done = false, shown = false, el = null, last = -1, cnt = 0, viewed = {}, nv = 0;
+    try { done = !!localStorage.getItem(KEY); } catch (e) { }
+    var UNIS = ['Universidad Anáhuac México', 'Universidad Anáhuac Cancún', 'Universidad Anáhuac Querétaro', 'UNAM', 'Tecnológico de Monterrey', 'Universidad Iberoamericana', 'Universidad Panamericana', 'ITAM', 'UAM', 'IPN', 'UDLAP', 'Universidad de Guadalajara', 'UANL', 'BUAP', 'Universidad del Valle de México', 'Universidad La Salle', 'Universidad de Monterrey', 'Universidad de las Américas Puebla', 'Universidade de São Paulo', 'UFRJ', 'UFMG', 'UNICAMP', 'PUC-Rio', 'Universidad de Buenos Aires', 'Universidad de Chile', 'Pontificia Universidad Católica de Chile', 'Universidad de los Andes', 'Pontificia Universidad Javeriana', 'Universidad Complutense de Madrid', 'Universidad de Navarra'];
+    function css() { if (document.getElementById('hnhAffCss')) return; var c = document.createElement('style'); c.id = 'hnhAffCss'; c.textContent = '#hnhAff{position:fixed;z-index:60;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:#f6efdc;color:#23212b;border:2px solid #23212b;padding:14px 16px 16px;font:400 14px/1.4 Georgia,serif;box-shadow:0 8px 22px rgba(40,22,6,.45)}#hnhAff h4{margin:0 0 4px;font:600 17px/1.2 Georgia,serif}#hnhAff p{margin:0 0 10px;color:#4a4655;font-size:13px}#hnhAff label{display:block;font:500 11px "IBM Plex Mono",monospace;letter-spacing:.06em;margin:8px 0 3px;color:#5b46d6}#hnhAff input{width:100%;box-sizing:border-box;font:400 16px Georgia,serif;padding:8px 9px;border:2px solid #23212b;background:#fffdf6;color:#23212b;border-radius:0}#hnhAff .r{display:flex;gap:8px;margin-top:12px}#hnhAff button{flex:1;cursor:pointer;min-height:42px;border:2px solid #23212b;font:600 14px "IBM Plex Mono",monospace;background:#f6efdc;color:#23212b;border-radius:0}#hnhAff button.p{background:#23212b;color:#f6efdc}#hnhAff .e{color:#b3261e;font-size:12px;min-height:16px;margin-top:4px}#hnhAff.pill{width:auto;padding:0;display:flex;align-items:stretch}#hnhAff.pill button{flex:none;border:0;min-height:44px;padding:0 14px;font:600 13px "IBM Plex Mono",monospace}#hnhAff.pill .x{border-left:2px solid #23212b;padding:0 12px;font-size:16px}'; document.head.appendChild(c); }
+    function close() { if (el && el.parentNode) el.parentNode.removeChild(el); el = null; }
+    function pill() {
+      if (el || done) return; css(); shown = true;
+      el = document.createElement('div'); el.id = 'hnhAff'; el.className = 'pill';
+      el.innerHTML = '<button type="button" class="o" aria-label="Contar desde qué universidad lees">¿Desde dónde lees?  ›</button><button type="button" class="x" aria-label="No preguntar más">✕</button>';
+      document.body.appendChild(el);
+      el.querySelector('.o').addEventListener('click', function () { close(); show(); });
+      el.querySelector('.x').addEventListener('click', function () { done = true; try { localStorage.setItem(KEY, 'no'); } catch (e) { } close(); });
+    }
+    function show() {
+      if (el || done) return; css(); shown = true;
+      el = document.createElement('div'); el.id = 'hnhAff'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Desde dónde lees');
+      el.innerHTML = '<h4>¿Desde dónde lees?</h4><p>Es opcional y anónimo. Nos ayuda a saber en qué universidades se usa este libro. No guardamos tu nombre ni tu correo.</p><label for="hnhU">UNIVERSIDAD</label><input id="hnhU" list="hnhUnis" maxlength="80" autocomplete="organization" placeholder="Por ejemplo, Universidad Anáhuac México"><datalist id="hnhUnis">' + UNIS.map(function (u) { return '<option value="' + u + '">'; }).join('') + '</datalist><label for="hnhF">FACULTAD O ÁREA (OPCIONAL)</label><input id="hnhF" maxlength="80" placeholder="Por ejemplo, Comunicación"><div class="e" id="hnhE" aria-live="polite"></div><div class="r"><button type="button" id="hnhNo">Ahora no</button><button type="button" class="p" id="hnhYes">Enviar</button></div>';
+      document.body.appendChild(el);
+      var u = el.querySelector('#hnhU'), f = el.querySelector('#hnhF'), er = el.querySelector('#hnhE');
+      u.addEventListener('input', function () { er.textContent = ''; });
+      el.querySelector('#hnhNo').addEventListener('click', function () { done = true; try { localStorage.setItem(KEY, 'no'); } catch (e) { } close(); });
+      el.querySelector('#hnhYes').addEventListener('click', function () {
+        var uv = u.value.replace(/\s+/g, ' ').trim(); if (uv.length < 3) { er.textContent = 'Escribe el nombre de tu universidad.'; u.focus(); return; }
+        HNHM.send({ t: 'affil', uni: uv, fac: f.value.replace(/\s+/g, ' ').trim() }); done = true; try { localStorage.setItem(KEY, 'si'); } catch (e) { }
+        el.innerHTML = '<h4>Gracias</h4><p style="margin:0">Ya cuentas entre quienes leen este libro.</p>'; setTimeout(close, 2200);
+      });
+    }
+    setInterval(function () {
+      var busy = (S.film && S.film.active()) || (S.game && S.game.isOpen());
+      if (el && busy && !done) el.style.display = 'none'; else if (el) el.style.display = '';
+      if (state === 'open' && !flip && !busy && sp >= 1 && sp <= TH.length) {
+        if (sp === last) { if (++cnt === 2 && !viewed[sp]) { viewed[sp] = 1; nv++; HNHM.track('theory', sp); if (nv >= 2 && !done && !shown) setTimeout(function () { if (!done && !(S.film && S.film.active()) && !(S.game && S.game.isOpen())) pill(); }, 2500); } } else { last = sp; cnt = 0; }
+      } else if (flip) { last = -1; cnt = 0; }
+    }, 1000);
+  })();
   window.__book = {
     open: openBook, close: closeBook, go: goTo, next: nextPage, prev: prevPage, state: function () { return { state: state, sp: sp, flip: !!flip, view: view, target: targetSp, nsp: NSP }; },
     hot: function (side) { return side === 'L' ? hotL : hotR; }, screenOf: function (a, b, c) { return S.screenOf(a, b, c); },
